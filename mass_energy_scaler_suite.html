@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mass / Object Scaler &amp; Energy Scaler</title>
+  <style>
+    :root {
+      --bg-a: #05070e;
+      --bg-b: #0b1124;
+      --card: rgba(15, 23, 45, 0.82);
+      --card-2: rgba(23, 34, 66, 0.9);
+      --border: rgba(148, 184, 255, 0.18);
+      --border-hi: rgba(148, 184, 255, 0.42);
+      --text: #f3f7ff;
+      --muted: #a6b5d4;
+      --faint: #7c8dad;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --gold: #fbbf24;
+      --ok: #34d399;
+      --bad: #fb7185;
+      --r: 18px;
+    }
+
+    body.app-energy {
+      --bg-a: #070b22;
+      --bg-b: #0e1a48;
+      --card: rgba(13, 23, 62, 0.82);
+      --card-2: rgba(20, 34, 84, 0.92);
+      --border: rgba(96, 165, 250, 0.24);
+      --border-hi: rgba(56, 189, 248, 0.55);
+      --accent: #29d8ff;
+      --accent-2: #ffd60a;
+    }
+
+    body.lvl-primary { --lvl-color: #38bdf8; }
+    body.lvl-secondary { --lvl-color: #34d399; }
+    body.lvl-pro { --lvl-color: #c084fc; }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1100px 500px at 50% -90px, color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%),
+        radial-gradient(800px 440px at 88% 12%, color-mix(in srgb, var(--accent-2) 15%, transparent), transparent 70%),
+        linear-gradient(170deg, var(--bg-a) 0%, var(--bg-b) 100%) fixed;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.2px 1.2px at 14% 20%, rgba(255,255,255,0.55), transparent),
+        radial-gradient(1.5px 1.5px at 32% 68%, rgba(186,230,253,0.45), transparent),
+        radial-gradient(1px 1px at 55% 28%, rgba(255,255,255,0.4), transparent),
+        radial-gradient(1.6px 1.6px at 76% 52%, rgba(233,213,255,0.48), transparent),
+        radial-gradient(1.2px 1.2px at 90% 24%, rgba(255,255,255,0.45), transparent),
+        radial-gradient(1px 1px at 22% 88%, rgba(255,255,255,0.35), transparent);
+    }
+
+    body.app-energy .stars { opacity: 0.35; }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1200;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(5, 8, 19, 0.86);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .app-switch { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+
+    .app-btn {
+      border: 1px solid var(--border);
+      background: rgba(20, 30, 58, 0.72);
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      font-family: inherit;
+    }
+
+    .app-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+    .app-btn.active[data-app="mass"] {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #050916;
+      border-color: transparent;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.38);
+    }
+
+    .app-btn.active[data-app="energy"] {
+      background: linear-gradient(135deg, #29d8ff, #ffd60a);
+      color: #061028;
+      border-color: transparent;
+      box-shadow: 0 0 18px rgba(41, 216, 255, 0.42);
+    }
+
+    .top-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero { text-align: center; max-width: 840px; margin: 0 auto; }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--lvl-color);
+      background: color-mix(in srgb, var(--lvl-color) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--lvl-color) 38%, transparent);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 { font-size: clamp(1.8rem, 4vw, 2.85rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
+    .hero p { color: var(--muted); margin-top: 8px; font-size: 0.95rem; }
+
+    .level-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--r);
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .level-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(4, 8, 20, 0.85);
+      border: 1px solid var(--border);
+    }
+
+    .lvl-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .lvl-tab.active[data-lvl="primary"] { background: #38bdf8; color: #04121d; }
+    .lvl-tab.active[data-lvl="secondary"] { background: #34d399; color: #041a12; }
+    .lvl-tab.active[data-lvl="pro"] { background: #c084fc; color: #190729; }
+
+    .lvl-desc { flex: 1 1 280px; font-size: 0.85rem; color: var(--muted); }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 20px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title { font-size: 1.08rem; font-weight: 750; }
+    .card-sub { font-size: 0.82rem; color: var(--muted); }
+
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .gridAuto { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 12px; }
+
+    @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+    button.btn {
+      font-family: inherit;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 11px;
+      font-size: 0.82rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button.btn:hover { border-color: var(--border-hi); background: rgba(34, 50, 94, 0.96); }
+    button.btn.primary { background: var(--accent); color: #050c1c; border-color: transparent; font-weight: 750; }
+    button.btn.gold { background: rgba(251, 191, 36, 0.16); color: #fde68a; border-color: rgba(251, 191, 36, 0.42); }
+    button.btn.danger { background: rgba(251, 113, 133, 0.15); color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); }
+
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+    input[type="text"], input[type="number"], input[type="search"], select {
+      width: 100%;
+      background: rgba(5, 9, 22, 0.86);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+    }
+
+    .readout {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(4, 9, 24, 0.78);
+      border: 1px dashed var(--border-hi);
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-view { display: none; flex-direction: column; gap: 18px; }
+    .app-view.active { display: flex; }
+
+    .only-primary, .only-secondary, .only-pro { display: none; }
+    body.lvl-primary .only-primary { display: block; }
+    body.lvl-secondary .only-secondary { display: block; }
+    body.lvl-pro .only-pro { display: block; }
+
+    .game-zone { display: none; }
+    body.lvl-primary .game-zone,
+    body.lvl-secondary .game-zone { display: block; }
+    body.lvl-pro .game-zone { display: none !important; }
+
+    /* Mass Scaler Track (matches mass-object-scaler.html smooth track) */
+    .scale-track {
+      position: relative;
+      height: 224px;
+      border-radius: 14px;
+      background: rgba(4, 8, 20, 0.65);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .scale-card {
+      position: absolute;
+      width: 184px;
+      height: 184px;
+      border-radius: 16px;
+      background: rgba(20, 30, 58, 0.94);
+      border: 1px solid var(--border);
+      padding: 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.08s linear, opacity 0.12s linear, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .scale-card.focused { border: 2px solid var(--accent); box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 38%, transparent); z-index: 4; }
+    .scale-card.pinned { border: 2px solid var(--gold); }
+
+    .ruler-ticks {
+      position: relative;
+      height: 26px;
+      margin-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 0.68rem;
+      color: var(--faint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ruler-tick {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      padding-top: 5px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .ruler-tick::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 1px;
+      height: 5px;
+      background: var(--border-hi);
+    }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .stat-box { padding: 10px 12px; border-radius: 11px; background: rgba(4, 9, 24, 0.72); border: 1px solid var(--border); }
+    .stat-box .k { font-size: 0.72rem; color: var(--muted); }
+    .stat-box .v { font-size: 0.94rem; font-weight: 750; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+    .choice-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(22, 34, 66, 0.9);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 650;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .choice-btn:hover { border-color: var(--accent); }
+
+    /* Circuit Diagram Maker Editor (Secondary & Pro only; Primary kept as before) */
+    .cdm-shell {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    body.lvl-secondary .cdm-shell,
+    body.lvl-pro .cdm-shell {
+      display: flex;
+    }
+
+    .primary-simple-circuit {
+      display: none;
+    }
+
+    body.lvl-primary .primary-simple-circuit {
+      display: block;
+    }
+
+    .cdm-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(4, 10, 30, 0.85);
+      border: 1px solid var(--border);
+    }
+
+    .cdm-main {
+      display: grid;
+      grid-template-columns: 215px minmax(0, 1fr) 265px;
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .cdm-main { grid-template-columns: 1fr; }
+    }
+
+    .cdm-library {
+      background: rgba(4, 10, 30, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 490px;
+      overflow-y: auto;
+    }
+
+    .cdm-lib-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 650;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .cdm-lib-item:hover { border-color: var(--accent); }
+
+    .cdm-canvas-wrap {
+      position: relative;
+      height: 490px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hi);
+      background:
+        linear-gradient(rgba(125, 175, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(125, 175, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(rgba(125, 175, 255, 0.16) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(125, 175, 255, 0.16) 1px, transparent 1px),
+        rgba(4, 9, 26, 0.94);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px, 100% 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .cdm-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .cdm-node {
+      position: absolute;
+      z-index: 3;
+      width: 112px;
+      height: 76px;
+      border-radius: 12px;
+      background: rgba(13, 24, 62, 0.95);
+      border: 1.5px solid var(--border-hi);
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: grab;
+      user-select: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .cdm-node:active { cursor: grabbing; }
+    .cdm-node.selected {
+      border-color: #ffd60a;
+      box-shadow: 0 0 0 2px rgba(255, 214, 10, 0.35), 0 10px 24px rgba(0, 0, 0, 0.55);
+      z-index: 5;
+    }
+
+    .cdm-node-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      font-size: 0.65rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .cdm-node-title {
+      font-size: 0.68rem;
+      font-weight: 750;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .cdm-node-sub {
+      font-size: 0.63rem;
+      color: #7dd3fc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cdm-pin {
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ffd60a;
+      border: 2px solid #061028;
+      cursor: crosshair;
+      z-index: 6;
+      padding: 0;
+    }
+
+    .cdm-pin.pending { background: #34d399; transform: scale(1.25); }
+
+    .cdm-del-btn {
+      border: none;
+      background: rgba(251, 113, 133, 0.22);
+      color: #fecdd3;
+      border-radius: 5px;
+      padding: 0 4px;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+
+    .cdm-props {
+      background: rgba(4, 10, 30, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cdm-wire-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(20, 34, 84, 0.65);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+    }
+
+    .vrp-wheel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .vrp-cell {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(4, 10, 30, 0.72);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eq-chip-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .eq-chip {
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(4, 10, 30, 0.75);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    .eq-chip:hover { border-color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 3000;
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: rgba(12, 20, 44, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 650;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.18s ease;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    canvas.plot { width: 100%; height: 270px; display: block; background: rgba(4, 8, 20, 0.72); border-radius: 12px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: rgba(8, 14, 34, 0.9); color: var(--muted); }
+  </style>
+</head>
+<body class="app-mass lvl-primary">
+  <div class="stars" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="app-switch" role="tablist" aria-label="Switch between Mass / Object Scaler and Energy Scaler">
+      <button type="button" role="tab" class="app-btn active" id="tabMass" data-app="mass" aria-selected="true" onclick="switchApp('mass')">🪐 Mass / Object Scaler</button>
+      <button type="button" role="tab" class="app-btn" id="tabEnergy" data-app="energy" aria-selected="false" onclick="switchApp('energy')">⚡ Energy Scaler</button>
+    </div>
+
+    <div class="top-actions">
+      <button type="button" class="btn" onclick="copyShareUrl()">Copy Link</button>
+      <button type="button" class="btn" onclick="downloadStandaloneCopy()">Download HTML</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="level-bar" aria-label="Difficulty level">
+      <div class="level-tabs" role="group" aria-label="Select level">
+        <button type="button" class="lvl-tab active" data-lvl="primary" onclick="setLevel('primary')">Primary</button>
+        <button type="button" class="lvl-tab" data-lvl="secondary" onclick="setLevel('secondary')">Secondary</button>
+        <button type="button" class="lvl-tab" data-lvl="pro" onclick="setLevel('pro')">Pro</button>
+      </div>
+      <div class="lvl-desc" id="levelSummaryText">
+        <strong>Primary:</strong> Everyday examples, visual discovery, and interactive learning games.
+      </div>
+    </section>
+
+    <!-- ==================== APP 1: MASS / OBJECT SCALER ==================== -->
+    <section class="app-view active" id="view-mass" aria-label="Mass / Object Scaler">
+      <div class="hero">
+        <div class="eyebrow" id="massEyebrow">Mass / Object Scaler • Primary</div>
+        <h1>Mass / Object Scaler</h1>
+        <p>Scale smoothly across 10^x and 2^x from subatomic particles to the observable universe, comparing size, mass, and energy.</p>
+      </div>
+
+      <div class="card game-zone only-primary">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Primary Scale &amp; Mass Games</div>
+            <div class="card-sub">Friendly visual clues and mass comparisons for beginners.</div>
+          </div>
+          <span class="pill" id="mPrimaryScore">Score: 0</span>
+        </div>
+        <div class="grid2">
+          <div class="stat-box">
+            <div style="font-weight:700;margin-bottom:4px;">Mystery Object Spotter</div>
+            <p class="card-sub" id="mGame1Clue" style="margin-bottom:8px;"></p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn primary" onclick="checkMassSpotGame()">Check Current Spot</button>
+              <button type="button" class="btn" onclick="newMassSpotRound()">New Clue</button>
+            </div>
+            <div class="card-sub" id="mGame1Fb" style="margin-top:8px;"></div>
+          </div>
+          <div class="stat-box">
+            <div style="font-weight:700;margin-bottom:4px;">Which Has Greater Mass?</div>
+            <p class="card-sub" id="mGame2Q" style="margin-bottom:6px;"></p>
+            <div class="choice-grid" id="mGame2Opts"></div>
+            <div class="card-sub" id="mGame2Fb" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card game-zone only-secondary">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Secondary Scale &amp; Ratio Gauntlet</div>
+            <div class="card-sub">Hit each target size window across multi-step scale jumps.</div>
+          </div>
+          <span class="pill" id="mSecStreak">Streak: 0</span>
+        </div>
+        <div id="mSecPrompt" style="font-weight:700;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn primary" onclick="verifyMassGauntlet()">Verify Position</button>
+          <button type="button" class="btn" onclick="hintMassGauntlet()">Hint</button>
+        </div>
+        <div class="card-sub" id="mSecFb" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Smooth Size &amp; Mass Scale Track</div>
+            <div class="card-sub" id="massBandText">Everyday Scale</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn primary" id="base10Btn" onclick="setMassBase(10)">10^x</button>
+            <button type="button" class="btn" id="base2Btn" onclick="setMassBase(2)">2^x</button>
+            <select id="landmarkSelect" onchange="jumpMeters(Number(this.value))" aria-label="Jump to landmark">
+              <option value="">Jump to Landmark...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="scale-track" id="massTrack"></div>
+        <div class="ruler-ticks" id="massRulerTicks" aria-label="Mass scale ticks"></div>
+
+        <div style="margin-top:10px;">
+          <input type="range" id="massSlider" min="-35" max="27" step="0.02" value="0.24" aria-label="Exponent slider">
+          <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums;">
+            <span id="massSliderMin">10^-35 m</span>
+            <strong id="massSliderNow" style="color:var(--accent);">10^0.24 m</strong>
+            <span id="massSliderMax">10^27 m</span>
+          </div>
+        </div>
+
+        <div class="grid2" style="margin-top:14px;">
+          <div class="stat-box">
+            <div class="card-head" style="margin-bottom:6px;">
+              <strong>Closest Object</strong>
+              <button type="button" class="btn gold" onclick="pinCurrentMassObj()">Pin Reference</button>
+            </div>
+            <div id="closestMassBody"></div>
+          </div>
+          <div class="stat-box" style="border-color:rgba(251,191,36,0.35);">
+            <div class="card-head" style="margin-bottom:6px;">
+              <strong style="color:#fde68a;">Pinned Reference</strong>
+              <button type="button" class="btn" onclick="jumpToPinnedMass()">Jump to Pinned</button>
+            </div>
+            <div id="pinnedMassBody"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Mass &amp; Energy Calculator</div>
+            <button type="button" class="btn" onclick="loadClosestMassToCalc()">Use Closest Mass</button>
+          </div>
+          <div class="grid3">
+            <div><label for="calcMass">Mass m (kg)</label><input type="text" id="calcMass" value="70" oninput="renderMassLab()"></div>
+            <div><label for="calcVel">Speed v (m/s)</label><input type="text" id="calcVel" value="12" oninput="renderMassLab()"></div>
+            <div><label for="calcHeight">Height h (m)</label><input type="text" id="calcHeight" value="50" oninput="renderMassLab()"></div>
+          </div>
+          <div class="stats-grid" id="massEnergyStats"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Interactive Scaling Graph</div>
+            <span class="card-sub">Click or hover along the curve</span>
+          </div>
+          <canvas id="massGraph" class="plot" role="img" aria-label="Mass and energy scaling curve"></canvas>
+          <div class="card-sub" id="massGraphHover" style="margin-top:6px;">Move pointer over graph to inspect exponent values.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:8px;">Add Custom Object &amp; Scale Directory</div>
+        <div class="gridAuto" style="margin-bottom:10px;">
+          <div><label for="newObjName">Name</label><input type="text" id="newObjName" placeholder="e.g. Research Satellite"></div>
+          <div><label for="newObjSize">Size (m)</label><input type="text" id="newObjSize" placeholder="e.g. 12"></div>
+          <div><label for="newObjMass">Mass (kg)</label><input type="text" id="newObjMass" placeholder="e.g. 2400"></div>
+          <div style="display:flex;align-items:end;gap:8px;">
+            <button type="button" class="btn primary" onclick="addCustomMassObject()">Add Object</button>
+            <button type="button" class="btn" onclick="resetCustomMassObjects()">Reset</button>
+          </div>
+        </div>
+        <div><label for="massSearch">Filter Objects</label><input type="search" id="massSearch" placeholder="Search by object name..." oninput="renderMassTable()"></div>
+        <div style="max-height:220px;overflow:auto;margin-top:10px;border:1px solid var(--border);border-radius:12px;">
+          <table>
+            <thead><tr><th>Object</th><th>Size</th><th>Mass</th><th>E = mc²</th></tr></thead>
+            <tbody id="massTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== APP 2: ENERGY SCALER ==================== -->
+    <section class="app-view" id="view-energy" aria-label="Energy Scaler">
+      <div class="hero">
+        <div class="eyebrow" id="energyEyebrow">Energy Scaler • Primary</div>
+        <h1>⚡ Energy Scaler</h1>
+        <p>Slide smoothly from minimal energy to cosmic maximum energy scales, build circuit diagrams in Secondary &amp; Pro, and inspect power &amp; Ohm tools.</p>
+      </div>
+
+      <!-- Smooth Energy Scale Track: Least Energy to Most Possible Energy -->
+      <div class="card" id="energySmoothScaleCard">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Smooth Energy Scale: Least Energy → Most Possible Energy</div>
+            <div class="card-sub" id="energyBandText">Everyday &amp; Household Energy Scale</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span class="pill" id="energyScaleBadge">10^5 J (100 kJ)</span>
+            <button type="button" class="btn" onclick="sendEnergyToPowerPanel()">Send Power to Unit Scaler</button>
+          </div>
+        </div>
+
+        <div class="scale-track" id="energyTrack"></div>
+        <div class="ruler-ticks" id="energyRulerTicks" aria-label="Energy exponent ruler"></div>
+
+        <div style="margin-top:10px;">
+          <input type="range" id="energyExpSlider" min="-34" max="71" step="0.05" value="5" aria-label="Smooth energy scale exponent in Joules">
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums;">
+            <span>10^-34 J (Least / Planck-Quantum Scale)</span>
+            <strong id="energyExpReadout" style="color:var(--accent);">10^5.0 J</strong>
+            <span>10^71 J (Most Possible / Observable Universe)</span>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="energyScaleMetrics" style="margin-top:10px;"></div>
+        <div class="eq-chip-grid" id="energyEquivalentsGrid"></div>
+      </div>
+
+      <!-- Primary Fun Games (Energy) -->
+      <div class="card game-zone only-primary">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Primary Circuit &amp; Energy Games</div>
+            <div class="card-sub">Interactive circuit and everyday energy play.</div>
+          </div>
+          <span class="pill" id="ePrimaryScore">Stars: 0</span>
+        </div>
+        <div class="grid2">
+          <div class="stat-box">
+            <div style="font-weight:700;margin-bottom:4px;">Bright Bulb Challenge</div>
+            <p class="card-sub" style="margin-bottom:8px;">Load a 9V Cell &amp; Light Bulb preset, close the switch, and see how power makes the bulb glow!</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn primary" onclick="loadPresetCircuit('bulb-switch')">Load Bulb &amp; Switch</button>
+              <button type="button" class="btn gold" onclick="checkBrightBulbGame()">Check Bulb Glow</button>
+            </div>
+            <div class="card-sub" id="eGame1Fb" style="margin-top:8px;"></div>
+          </div>
+          <div class="stat-box">
+            <div style="font-weight:700;margin-bottom:4px;">Everyday Energy Quick Pick</div>
+            <p class="card-sub" id="eGame2Q" style="margin-bottom:6px;"></p>
+            <div class="choice-grid" id="eGame2Opts"></div>
+            <div class="card-sub" id="eGame2Fb" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary Harder Challenge (Energy) -->
+      <div class="card game-zone only-secondary">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Secondary Circuit &amp; Rheostat Challenge</div>
+            <div class="card-sub">Tune circuit current or resistance to hit target electrical values.</div>
+          </div>
+          <span class="pill" id="eSecStreak">Streak: 0</span>
+        </div>
+        <p id="eSecGoal" style="font-weight:700;margin-bottom:8px;">Target: Set up a circuit where current I is between 1.0 A and 3.0 A with the switch closed.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn primary" onclick="verifyEnergySecChallenge()">Check Target</button>
+          <button type="button" class="btn" onclick="newEnergySecChallenge()">New Target</button>
+        </div>
+        <div class="card-sub" id="eSecFb" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Circuit Section: Primary kept as before; Secondary & Pro get Circuit Diagram Maker Editor -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title" id="circuitSectionTitle">Interactive Circuit Lab</div>
+            <div class="card-sub" id="circuitSectionSub">Toggle the switch and inspect current &amp; bulb glow.</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn primary" onclick="loadPresetCircuit('bulb-switch')">Bulb + Switch</button>
+            <button type="button" class="btn" onclick="loadPresetCircuit('rheostat-dimmer')">Rheostat Dimmer</button>
+            <button type="button" class="btn" onclick="loadPresetCircuit('multistage')">Multi-Stage Switch</button>
+            <button type="button" class="btn" onclick="loadPresetCircuit('motor-meters')">Motor + Meters</button>
+            <button type="button" class="btn danger" onclick="clearCircuitBoard()">Clear</button>
+          </div>
+        </div>
+
+        <!-- Primary view kept as before -->
+        <div class="primary-simple-circuit">
+          <div class="grid2" style="align-items:center;">
+            <div class="stat-box" style="min-height:220px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;">
+              <div style="font-size:2rem;" id="primaryCircuitEmoji">🔋 ── 🔘 ── 💡</div>
+              <div style="font-weight:750;" id="primaryCircuitStatus">Switch Closed • Bulb Glowing</div>
+              <div class="card-sub" id="primaryCircuitReadout"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <button type="button" class="btn primary" onclick="togglePrimarySwitch()">Toggle Switch</button>
+              <div class="readout" id="primaryCircuitSummary"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Circuit Diagram Maker Editor (Secondary & Pro) -->
+        <div class="cdm-shell" aria-label="Circuit Diagram Maker Editor">
+          <div class="cdm-toolbar">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn primary" id="toolSelectBtn" onclick="setCdmTool('select')">↖ Move / Select</button>
+              <button type="button" class="btn" id="toolWireBtn" onclick="setCdmTool('wire')">〰️ Route Wire</button>
+              <button type="button" class="btn" onclick="deleteSelectedCdm()">Delete Selected</button>
+              <button type="button" class="btn" onclick="exportCircuitSvg()">Export SVG</button>
+            </div>
+            <div class="card-sub" id="cdmWireHint">Click two yellow pins (or use Route Wire tool) to connect components.</div>
+          </div>
+
+          <div class="cdm-main">
+            <div class="cdm-library" id="cdmLibrary" aria-label="Component library"></div>
+
+            <div class="cdm-canvas-wrap" id="cdmCanvas">
+              <svg class="cdm-svg" id="cdmSvg" viewBox="0 0 720 490" preserveAspectRatio="none"></svg>
+              <div id="cdmNodesLayer"></div>
+            </div>
+
+            <aside class="cdm-props" aria-label="Inspector and netlist">
+              <div style="font-weight:750;font-size:0.9rem;">Properties &amp; Solver</div>
+              <div class="readout" id="circuitSimSummary" aria-live="polite"></div>
+              <div id="selectedCompControls"></div>
+              <div>
+                <div style="font-size:0.75rem;font-weight:700;color:var(--muted);margin-bottom:4px;">Wires (click × to remove)</div>
+                <div style="display:flex;flex-direction:column;gap:5px;max-height:145px;overflow-y:auto;" id="wireList"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ohm's Law, V-I-R-P Wheel & AC/DC Tools -->
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:8px;">Ohm’s Law, V-I-R-P Wheel &amp; AC / DC Solver</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+            <button type="button" class="btn primary" id="modeDcBtn" onclick="setSignalMode('DC')">DC Mode</button>
+            <button type="button" class="btn" id="modeAcBtn" onclick="setSignalMode('AC')">AC Mode</button>
+            <div style="flex:1;min-width:130px;">
+              <label for="acFreqInput">Frequency f (Hz)</label>
+              <input type="number" id="acFreqInput" value="50" min="0.001" step="any" oninput="solveOhmPanel()">
+            </div>
+          </div>
+          <div class="grid3">
+            <div><label for="ohmInV">Voltage V (V)</label><input type="number" id="ohmInV" value="12" step="any" oninput="solveOhmPanel()"></div>
+            <div><label for="ohmInI">Current I (A)</label><input type="number" id="ohmInI" value="2" step="any" oninput="solveOhmPanel()"></div>
+            <div><label for="ohmInR">Resistance R (Ω)</label><input type="number" id="ohmInR" value="6" step="any" oninput="solveOhmPanel()"></div>
+          </div>
+          <div class="readout" id="ohmPanelOut" style="margin-top:10px;"></div>
+          <div class="vrp-wheel" id="vrpWheelBox" aria-label="V I R P formulas"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:8px;">Energy &amp; Power Unit Scaler</div>
+          <div class="grid2">
+            <div><label for="enPowerW">Power (Watts)</label><input type="number" id="enPowerW" value="1500" step="any" oninput="solveEnergyUnits()"></div>
+            <div><label for="enHours">Time (Hours)</label><input type="number" id="enHours" value="2" step="any" oninput="solveEnergyUnits()"></div>
+          </div>
+          <div class="readout" id="enUnitsOut" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div class="card only-pro">
+        <div class="card-title" style="margin-bottom:8px;">Pro AC, Three-Phase &amp; Impedance Analysis</div>
+        <div class="grid3">
+          <div><label for="proVll">Line Voltage V_LL (V)</label><input type="number" id="proVll" value="400" step="any" oninput="solveProElectrical()"></div>
+          <div><label for="proIline">Line Current I_L (A)</label><input type="number" id="proIline" value="25" step="any" oninput="solveProElectrical()"></div>
+          <div><label for="proPf">Power Factor cos(φ)</label><input type="number" id="proPf" value="0.88" min="0" max="1" step="0.01" oninput="solveProElectrical()"></div>
+          <div><label for="proFreq">Frequency f (Hz)</label><input type="number" id="proFreq" value="50" min="0.001" step="any" oninput="solveProElectrical()"></div>
+          <div><label for="proIndL">Inductance L (mH)</label><input type="number" id="proIndL" value="120" step="any" oninput="solveProElectrical()"></div>
+          <div><label for="proCapC">Capacitance C (µF)</label><input type="number" id="proCapC" value="47" step="any" oninput="solveProElectrical()"></div>
+        </div>
+        <div class="readout" id="proElectricalOut" style="margin-top:10px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const C_LIGHT = 299792458;
+      const G_ACCEL = 9.80665;
+
+      const INITIAL_MASS_OBJECTS = [
+        { id: 'proton', name: 'Proton', meters: 8.414e-16, mass: 1.6726e-27, clue: 'Tiny core inside a hydrogen atom.' },
+        { id: 'atom', name: 'Hydrogen Atom', meters: 1.06e-10, mass: 1.6735e-27, clue: 'One proton with an electron cloud.' },
+        { id: 'dna', name: 'DNA Helix Width', meters: 2e-9, mass: 1e-20, clue: 'Nanoscale molecule carrying genetic code.' },
+        { id: 'cell', name: 'Bacterium (E. coli)', meters: 2e-6, mass: 1e-15, clue: 'Single-celled microbe visible under a light microscope.' },
+        { id: 'hair', name: 'Human Hair Width', meters: 8e-5, mass: 6e-7, clue: 'About 80 micrometers across.' },
+        { id: 'apple', name: 'Apple', meters: 0.08, mass: 0.18, clue: 'Everyday fruit weighing around 180 grams.' },
+        { id: 'human', name: 'Adult Human', meters: 1.75, mass: 70, clue: 'Roughly 1.75 m tall and 70 kg.' },
+        { id: 'car', name: 'Passenger Car', meters: 4.5, mass: 1500, clue: 'Typical road vehicle (~1.5 tonnes).' },
+        { id: 'whale', name: 'Blue Whale', meters: 30, mass: 150000, clue: 'Largest known animal on Earth.' },
+        { id: 'everest', name: 'Mount Everest', meters: 8849, mass: 1.6e14, clue: 'Tallest mountain peak above sea level.' },
+        { id: 'earth', name: 'Planet Earth', meters: 1.2742e7, mass: 5.972e24, clue: 'Our home planet.' },
+        { id: 'sun', name: 'The Sun', meters: 1.3927e9, mass: 1.9885e30, clue: 'Star holding our Solar System together.' },
+        { id: 'galaxy', name: 'Milky Way Galaxy', meters: 1e21, mass: 2.3e42, clue: 'Vast spiral island of hundreds of billions of stars.' },
+        { id: 'universe', name: 'Observable Universe', meters: 8.8e26, mass: 1.5e53, clue: 'Largest cosmic scale we can observe.' }
+      ];
+
+      // Least energy (-34 log10 J) to most possible energy (+71 log10 J)
+      const ENERGY_LANDMARKS = [
+        { id: 'planck-q', name: 'Sub-Quantum / MeV Scale', joules: 1e-32, domain: 'Quantum / Nuclear' },
+        { id: 'thermal-vib', name: 'Molecular Thermal Motion', joules: 4e-21, domain: 'Thermal' },
+        { id: 'photon-vis', name: 'Visible Light Photon (~2 eV)', joules: 3.2e-19, domain: 'Electromagnetic' },
+        { id: 'mosquito', name: 'Mosquito Kinetic Energy', joules: 2.7e-7, domain: 'Mechanical' },
+        { id: 'spark', name: 'Static Discharge Spark', joules: 0.05, domain: 'Electrical' },
+        { id: 'apple-fall', name: '1 kg Dropped 1 m', joules: 9.81, domain: 'Gravitational' },
+        { id: 'phone-bat', name: 'Phone Battery (~15 Wh)', joules: 54000, domain: 'Chemical / Electrical' },
+        { id: 'boil-cup', name: 'Boil 250 mL Water', joules: 84000, domain: 'Thermal' },
+        { id: 'kwh-unit', name: '1 kWh Household Unit', joules: 3.6e6, domain: 'Electrical' },
+        { id: 'gas-litre', name: '1 Litre Gasoline (~34 MJ)', joules: 3.4e7, domain: 'Chemical' },
+        { id: 'lightning', name: 'Lightning Bolt (~1 GJ)', joules: 1e9, domain: 'Atmospheric' },
+        { id: 'tnt-ton', name: '1 Tonne TNT Equivalent', joules: 4.184e9, domain: 'Explosive' },
+        { id: 'wind-hr', name: '3 MW Wind Turbine (1 hr)', joules: 1.08e10, domain: 'Renewable' },
+        { id: 'global-day', name: 'Daily Global Electricity', joules: 2.7e17, domain: 'Grid' },
+        { id: 'earth-sun-yr', name: 'Annual Solar on Earth', joules: 5.5e24, domain: 'Solar' },
+        { id: 'sun-mass-c2', name: 'Solar Rest Energy (M_sun c²)', joules: 1.79e47, domain: 'Relativistic' },
+        { id: 'supernova', name: 'Core-Collapse Supernova', joules: 1e46, domain: 'Astrophysical' },
+        { id: 'cmb-total', name: 'Cosmic Microwave Background', joules: 3e64, domain: 'Cosmological' },
+        { id: 'obs-univ-c2', name: 'Observable Universe Rest Energy', joules: 1.35e70, domain: 'Cosmic Maximum' }
+      ];
+
+      const LEVEL_TEXT = {
+        primary: '<strong>Primary:</strong> Everyday examples, visual discovery, and interactive learning games.',
+        secondary: '<strong>Secondary:</strong> Circuit diagram editor, formula reasoning, unit scaling, and a harder challenge.',
+        pro: '<strong>Pro:</strong> Full circuit diagram editor, precision equations, AC/three-phase/impedance, and technical tools.'
+      };
+
+      const COMP_DEFS = {
+        cell15:      { name: '1.5V Cell', sym: '🔋', tier: 1, pins: [{ id: '+', x: 10, y: 38 }, { id: '-', x: 102, y: 38 }], props: { voltage: 1.5 } },
+        cell9:       { name: '9V Cell', sym: '🪫', tier: 1, pins: [{ id: '+', x: 10, y: 38 }, { id: '-', x: 102, y: 38 }], props: { voltage: 9 } },
+        varBatt:     { name: 'Varying Battery', sym: '⚡', tier: 2, pins: [{ id: '+', x: 10, y: 38 }, { id: '-', x: 102, y: 38 }], props: { voltage: 12, rInt: 0.5 } },
+        rheostat:    { name: 'Rheostat', sym: '🎚️', tier: 2, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { resistance: 25, maxR: 100 } },
+        switch:      { name: 'Switch', sym: '🔘', tier: 1, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { closed: true } },
+        multiSwitch: { name: 'Multi-Stage Switch', sym: '🎛️', tier: 2, pins: [{ id: 'C', x: 10, y: 38 }, { id: 'S1', x: 102, y: 18 }, { id: 'S2', x: 102, y: 38 }, { id: 'S3', x: 102, y: 58 }], props: { stage: 1, stages: 3, stageRes: [5, 15, 45] } },
+        resistor:    { name: 'Resistor', sym: '🧱', tier: 2, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { resistance: 10 } },
+        resWire:     { name: 'Resistance Wire', sym: '〰️', tier: 2, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { resistance: 2.5 } },
+        zeroWire:    { name: '0Ω Wire', sym: '➖', tier: 1, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { resistance: 0 } },
+        voltmeter:   { name: 'Voltmeter', sym: '📟', tier: 2, pins: [{ id: '+', x: 10, y: 38 }, { id: '-', x: 102, y: 38 }], props: {} },
+        ammeter:     { name: 'Ammeter', sym: '🧭', tier: 2, pins: [{ id: '+', x: 10, y: 38 }, { id: '-', x: 102, y: 38 }], props: {} },
+        bulb:        { name: 'Light Bulb', sym: '💡', tier: 1, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { resistance: 12 } },
+        motor:       { name: 'Motor', sym: '⚙️', tier: 1, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { resistance: 8 } },
+        capacitor:   { name: 'Capacitor', sym: '🔋', tier: 3, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { capacitanceUf: 100 } },
+        inductor:    { name: 'Inductor', sym: '🌀', tier: 3, pins: [{ id: 'A', x: 10, y: 38 }, { id: 'B', x: 102, y: 38 }], props: { inductanceMh: 50 } },
+        acSource:    { name: 'AC Source', sym: '〰️', tier: 3, pins: [{ id: 'L', x: 10, y: 38 }, { id: 'N', x: 102, y: 38 }], props: { voltage: 24, freq: 50, rInt: 0.4 } }
+      };
+
+      let activeApp = 'mass';
+      let activeLevel = 'primary';
+      let signalMode = 'DC';
+      let energyExp = 5;
+      let simResults = { byComp: {}, loopCurrent: 0, totalVoltage: 0, totalResistance: 0, totalPower: 0, openBreak: false };
+
+      let massObjects = INITIAL_MASS_OBJECTS.slice();
+      let massBase = 10;
+      let massExp = 0.24;
+      let pinnedMassObj = massObjects.find(o => o.id === 'earth') || massObjects[0];
+      let mScore = 0;
+      let mSpotTarget = null;
+      let mComparePair = [];
+      let mSecStreak = 0;
+      let mSecIdx = 0;
+
+      let components = [];
+      let wires = [];
+      let selectedCompId = null;
+      let pendingPin = null;
+      let cdmTool = 'select';
+      let dragState = null;
+      let eStars = 0;
+      let eGame2Ans = 0;
+      let eSecStreak = 0;
+      let eSecTargetRange = [1, 3];
+
+      const $ = id => document.getElementById(id);
+
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove('show'), 2000);
+      }
+
+      function num(v) {
+        const n = Number(String(v).replace(/,/g, '').trim());
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      function fmtSci(n, sig = 3) {
+        if (!Number.isFinite(n)) return '—';
+        if (n === 0) return '0';
+        const abs = Math.abs(n);
+        if (abs >= 0.01 && abs < 10000) return Number(n.toPrecision(sig)).toString();
+        return n.toExponential(sig - 1);
+      }
+
+      function fmtLength(m) {
+        if (!Number.isFinite(m) || m <= 0) return '0 m';
+        if (activeLevel === 'primary') {
+          if (m >= 1000) return `${Math.round(m / 1000).toLocaleString()} km`;
+          if (m >= 1) return `${Math.round(m).toLocaleString()} m`;
+          if (m >= 0.01) return `${Math.round(m * 100).toLocaleString()} cm`;
+          if (m >= 0.001) return `${Math.round(m * 1000).toLocaleString()} mm`;
+          return `${fmtSci(m, 2)} m`;
+        }
+        return `${fmtSci(m, 3)} m`;
+      }
+
+      function fmtMass(kg) {
+        if (!Number.isFinite(kg) || kg <= 0) return '0 kg';
+        if (activeLevel === 'primary') {
+          if (kg >= 1000) return `${Math.round(kg / 1000).toLocaleString()} t`;
+          if (kg >= 1) return `${Math.round(kg).toLocaleString()} kg`;
+          if (kg >= 0.001) return `${Math.round(kg * 1000).toLocaleString()} g`;
+          return `${fmtSci(kg, 2)} kg`;
+        }
+        return `${fmtSci(kg, 3)} kg`;
+      }
+
+      function fmtEnergy(j) {
+        if (!Number.isFinite(j)) return '—';
+        if (j >= 1e12) return `${fmtSci(j, 3)} J`;
+        if (j >= 1e9) return `${fmtSci(j / 1e9, 3)} GJ`;
+        if (j >= 1e6) return `${fmtSci(j / 1e6, 3)} MJ`;
+        if (j >= 1e3) return `${fmtSci(j / 1e3, 3)} kJ`;
+        return `${fmtSci(j, 3)} J`;
+      }
+
+      window.switchApp = function (appName, syncHash = true) {
+        activeApp = appName;
+        document.body.classList.toggle('app-mass', appName === 'mass');
+        document.body.classList.toggle('app-energy', appName === 'energy');
+
+        $('tabMass').classList.toggle('active', appName === 'mass');
+        $('tabMass').setAttribute('aria-selected', appName === 'mass' ? 'true' : 'false');
+        $('tabEnergy').classList.toggle('active', appName === 'energy');
+        $('tabEnergy').setAttribute('aria-selected', appName === 'energy' ? 'true' : 'false');
+
+        $('view-mass').classList.toggle('active', appName === 'mass');
+        $('view-energy').classList.toggle('active', appName === 'energy');
+
+        updateLabels();
+        if (appName === 'mass') renderMassAll();
+        if (appName === 'energy') {
+          renderEnergyEquivalents();
+          simulateAndRenderCircuit();
+        }
+
+        if (syncHash) {
+          try { history.replaceState(null, '', appName === 'energy' ? '#energy-scaler' : '#mass-scaler'); } catch (_) {}
+        }
+      };
+
+      window.setLevel = function (lvl) {
+        if (!LEVEL_TEXT[lvl]) return;
+        activeLevel = lvl;
+        document.body.classList.remove('lvl-primary', 'lvl-secondary', 'lvl-pro');
+        document.body.classList.add('lvl-' + lvl);
+
+        document.querySelectorAll('.lvl-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.lvl === lvl);
+        });
+
+        $('levelSummaryText').innerHTML = LEVEL_TEXT[lvl];
+        updateLabels();
+        renderMassAll();
+        renderEnergyEquivalents();
+        renderCdmLibrary();
+        simulateAndRenderCircuit();
+        solveOhmPanel();
+        solveEnergyUnits();
+        solveProElectrical();
+      };
+
+      function updateLabels() {
+        const lvlCap = activeLevel === 'primary' ? 'Primary' : activeLevel === 'secondary' ? 'Secondary' : 'Pro';
+        $('massEyebrow').textContent = `Mass / Object Scaler • ${lvlCap}`;
+        $('energyEyebrow').textContent = `Energy Scaler • ${lvlCap}`;
+        if (activeLevel === 'primary') {
+          $('circuitSectionTitle').textContent = 'Interactive Circuit Lab';
+          $('circuitSectionSub').textContent = 'Toggle the switch and inspect current & bulb glow.';
+        } else {
+          $('circuitSectionTitle').textContent = `Circuit Diagram Maker Editor (${lvlCap})`;
+          $('circuitSectionSub').textContent = 'Drag components on the grid, click pins to route wires, inspect/edit values, and export SVG.';
+        }
+      }
+
+      // ==================== MASS SCALER ====================
+      function populateLandmarks() {
+        const sel = $('landmarkSelect');
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">Jump to Landmark...</option>' +
+          massObjects.slice().sort((a, b) => a.meters - b.meters)
+            .map(o => `<option value="${o.meters}">${o.name} (${fmtLength(o.meters)})</option>`).join('');
+        sel.value = cur;
+      }
+
+      function expToMeters(exp, base = massBase) { return Math.pow(base, exp); }
+      function metersToExp(meters, base = massBase) { return Math.log(Math.max(meters, 1e-40)) / Math.log(base); }
+
+      function getClosestMassObj(meters) {
+        if (!massObjects.length) return INITIAL_MASS_OBJECTS[0];
+        const targetLog = Math.log10(Math.max(meters, 1e-40));
+        let best = massObjects[0];
+        let bestDiff = Infinity;
+        for (const obj of massObjects) {
+          const diff = Math.abs(Math.log10(Math.max(obj.meters, 1e-40)) - targetLog);
+          if (diff < bestDiff) { bestDiff = diff; best = obj; }
+        }
+        return best;
+      }
+
+      window.setMassBase = function (nextBase) {
+        const metersNow = expToMeters(massExp, massBase);
+        massBase = nextBase === 2 ? 2 : 10;
+        $('base10Btn').classList.toggle('primary', massBase === 10);
+        $('base2Btn').classList.toggle('primary', massBase === 2);
+
+        const sl = $('massSlider');
+        if (massBase === 2) {
+          sl.min = -116; sl.max = 90; sl.step = 0.1;
+        } else {
+          sl.min = -35; sl.max = 27; sl.step = 0.02;
+        }
+        massExp = Math.max(Number(sl.min), Math.min(Number(sl.max), metersToExp(metersNow, massBase)));
+        sl.value = massExp;
+        renderMassAll();
+      };
+
+      window.jumpMeters = function (meters) {
+        const sl = $('massSlider');
+        const safeM = Math.max(1e-40, Number(meters) || 1);
+        massExp = Math.max(Number(sl.min), Math.min(Number(sl.max), metersToExp(safeM, massBase)));
+        sl.value = massExp;
+        renderMassAll();
+      };
+
+      window.pinCurrentMassObj = function () {
+        const closest = getClosestMassObj(expToMeters(massExp, massBase));
+        if (closest) {
+          pinnedMassObj = closest;
+          renderMassTrack();
+          toast(`Pinned ${closest.name}`);
+        }
+      };
+
+      function renderMassRuler() {
+        const sl = $('massSlider');
+        const minE = Number(sl.min);
+        const maxE = Number(sl.max);
+        const step = massBase === 2 ? 25 : 8;
+        const ticks = [];
+        for (let e = Math.ceil(minE / step) * step; e <= maxE; e += step) {
+          const pct = ((e - minE) / (maxE - minE)) * 100;
+          ticks.push(`<div class="ruler-tick" style="left:${pct.toFixed(2)}%" onclick="jumpMeters(${expToMeters(e, massBase)})">${massBase}^${e}</div>`);
+        }
+        $('massRulerTicks').innerHTML = ticks.join('');
+      }
+
+      function renderMassTrack() {
+        const mNow = expToMeters(massExp, massBase);
+        const closest = getClosestMassObj(mNow);
+        const sl = $('massSlider');
+
+        $('massSliderMin').textContent = `${massBase}^${sl.min} m`;
+        $('massSliderMax').textContent = `${massBase}^${sl.max} m`;
+        $('massSliderNow').textContent = `${massBase}^${massExp.toFixed(activeLevel === 'pro' ? 2 : 1)} m (${fmtLength(mNow)})`;
+
+        let band = 'Everyday Scale';
+        if (mNow < 1e-9) band = 'Subatomic & Molecular Scale';
+        else if (mNow < 1e-3) band = 'Microscopic Scale';
+        else if (mNow > 1e13) band = 'Cosmic Scale';
+        else if (mNow > 1e6) band = 'Planetary & Stellar Scale';
+        $('massBandText').textContent = `${band} • Closest: ${closest.name}`;
+
+        const span = massBase === 10 ? 4.5 : 15;
+        const visible = massObjects.filter(o => Math.abs(metersToExp(o.meters, massBase) - massExp) <= span);
+
+        $('massTrack').innerHTML = visible.map(o => {
+          const oe = metersToExp(o.meters, massBase);
+          const delta = oe - massExp;
+          const leftPct = 50 + (delta / span) * 43;
+          const scale = Math.max(0.72, 1 - Math.abs(delta) / (span * 1.6));
+          const op = Math.max(0.28, 1 - Math.abs(delta) / (span * 1.2));
+          const isF = closest && closest.id === o.id;
+          const isP = pinnedMassObj && pinnedMassObj.id === o.id;
+          return `
+            <div class="scale-card ${isF ? 'focused' : ''} ${isP ? 'pinned' : ''}"
+                 style="left:${leftPct.toFixed(2)}%;transform:translateX(-50%) scale(${scale.toFixed(3)});opacity:${op.toFixed(3)};"
+                 onclick="jumpMeters(${o.meters})">
+              <div style="font-size:0.68rem;color:var(--accent);font-weight:700;">${massBase}^${oe.toFixed(1)}</div>
+              <div style="font-size:0.8rem;font-weight:750;margin-top:3px;">${o.name}</div>
+              <div style="font-size:0.68rem;color:var(--muted);">${fmtLength(o.meters)}</div>
+              <div style="font-size:0.67rem;color:#fde68a;">${fmtMass(o.mass)}</div>
+            </div>`;
+        }).join('');
+
+        $('closestMassBody').innerHTML = `
+          <div style="font-weight:750;font-size:0.98rem;">${closest.name}</div>
+          <div class="card-sub" style="margin-bottom:6px;">${closest.clue}</div>
+          <div style="font-size:0.84rem;">Size: <strong>${fmtLength(closest.meters)}</strong> • Mass: <strong>${fmtMass(closest.mass)}</strong></div>`;
+
+        const ratio = mNow / Math.max(pinnedMassObj.meters, 1e-40);
+        $('pinnedMassBody').innerHTML = `
+          <div style="font-weight:750;font-size:0.98rem;">${pinnedMassObj.name}</div>
+          <div class="card-sub" style="margin-bottom:6px;">${pinnedMassObj.clue}</div>
+          <div style="font-size:0.84rem;">Size: <strong>${fmtLength(pinnedMassObj.meters)}</strong> • Current is <strong>${ratio >= 1 ? fmtSci(ratio, 2) + '× larger' : fmtSci(1 / ratio, 2) + '× smaller'}</strong></div>`;
+      }
+
+      window.jumpToPinnedMass = function () {
+        if (pinnedMassObj) jumpMeters(pinnedMassObj.meters);
+      };
+
+      window.loadClosestMassToCalc = function () {
+        const closest = getClosestMassObj(expToMeters(massExp, massBase));
+        if (closest && closest.mass > 0) {
+          $('calcMass').value = String(closest.mass);
+          renderMassLab();
+          toast(`Loaded mass of ${closest.name}`);
+        } else {
+          toast('Closest object has zero or negligible mass');
+        }
+      };
+
+      function renderMassLab() {
+        const m = Math.max(0, num($('calcMass').value));
+        const v = Math.max(0, Math.min(C_LIGHT * 0.999, num($('calcVel').value)));
+        const h = Math.max(0, num($('calcHeight').value));
+        const eRest = m * C_LIGHT * C_LIGHT;
+        const eKin = 0.5 * m * v * v;
+        const ePot = m * G_ACCEL * h;
+
+        $('massEnergyStats').innerHTML = `
+          <div class="stat-box"><div class="k">Rest Energy (E = mc²)</div><div class="v">${fmtEnergy(eRest)}</div></div>
+          <div class="stat-box"><div class="k">Kinetic Energy (½mv²)</div><div class="v">${fmtEnergy(eKin)}</div></div>
+          <div class="stat-box"><div class="k">Potential Energy (mgh)</div><div class="v">${fmtEnergy(ePot)}</div></div>
+          <div class="stat-box"><div class="k">Mass Input</div><div class="v">${fmtMass(m)}</div></div>`;
+
+        renderMassGraph(m, v);
+      }
+
+      let massGraphPts = [];
+      function renderMassGraph(m, v) {
+        const canvas = $('massGraph');
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(240, Math.round(rect.width));
+        const h = Math.max(180, Math.round(rect.height));
+        const dpr = window.devicePixelRatio || 1;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const pad = { l: 44, r: 16, t: 16, b: 26 };
+        const pw = w - pad.l - pad.r;
+        const ph = h - pad.t - pad.b;
+        const minE = Number($('massSlider').min);
+        const maxE = Number($('massSlider').max);
+
+        ctx.strokeStyle = 'rgba(148,184,255,0.14)';
+        for (let i = 0; i <= 4; i++) {
+          const y = pad.t + (ph * i) / 4;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        }
+
+        massGraphPts = [];
+        ctx.beginPath();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.4;
+        for (let i = 0; i <= 80; i++) {
+          const exp = minE + ((maxE - minE) * i) / 80;
+          const r = expToMeters(exp, massBase);
+          const scaledM = Math.max(1e-35, m * Math.pow(10, (exp - massExp) * 0.2));
+          const eVal = Math.log10(Math.max(1e-30, scaledM * (C_LIGHT * C_LIGHT + 0.5 * v * v)));
+          const norm = Math.max(0, Math.min(1, (eVal + 20) / 75));
+          const x = pad.l + (pw * i) / 80;
+          const y = pad.t + ph * (1 - norm);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          massGraphPts.push({ x, y, exp, r, eVal });
+        }
+        ctx.stroke();
+
+        const cx = pad.l + ((massExp - minE) / (maxE - minE)) * pw;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, h - pad.b); ctx.stroke();
+      }
+
+      $('massGraph').addEventListener('mousemove', e => {
+        if (!massGraphPts.length) return;
+        const rect = $('massGraph').getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        let best = massGraphPts[0];
+        for (const pt of massGraphPts) if (Math.abs(pt.x - mx) < Math.abs(best.x - mx)) best = pt;
+        $('massGraphHover').textContent = `Exponent ${massBase}^${best.exp.toFixed(2)} • Size ~ ${fmtLength(best.r)} • Log10(E) ~ ${best.eVal.toFixed(1)}`;
+      });
+
+      $('massGraph').addEventListener('click', e => {
+        if (!massGraphPts.length) return;
+        const rect = $('massGraph').getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        let best = massGraphPts[0];
+        for (const pt of massGraphPts) if (Math.abs(pt.x - mx) < Math.abs(best.x - mx)) best = pt;
+        jumpMeters(best.r);
+      });
+
+      window.addCustomMassObject = function () {
+        const name = $('newObjName').value.trim();
+        const size = num($('newObjSize').value);
+        const mass = Math.max(0, num($('newObjMass').value));
+        if (!name || size <= 0) { toast('Enter a name and positive size in meters'); return; }
+        massObjects.push({ id: 'c-' + Date.now(), name, meters: size, mass, clue: 'Custom object' });
+        populateLandmarks();
+        jumpMeters(size);
+        $('newObjName').value = ''; $('newObjSize').value = ''; $('newObjMass').value = '';
+        toast(`Added ${name}`);
+      };
+
+      window.resetCustomMassObjects = function () {
+        massObjects = INITIAL_MASS_OBJECTS.slice();
+        pinnedMassObj = massObjects.find(o => o.id === 'earth') || massObjects[0];
+        populateLandmarks();
+        renderMassAll();
+        toast('Reset to built-in objects');
+      };
+
+      window.renderMassTable = function () {
+        const q = $('massSearch').value.trim().toLowerCase();
+        const rows = massObjects.filter(o => !q || o.name.toLowerCase().includes(q));
+        $('massTableBody').innerHTML = rows.map(o => `
+          <tr onclick="jumpMeters(${o.meters})" style="cursor:pointer;">
+            <td><strong>${o.name}</strong></td>
+            <td>${fmtLength(o.meters)}</td>
+            <td>${fmtMass(o.mass)}</td>
+            <td>${fmtEnergy(o.mass * C_LIGHT * C_LIGHT)}</td>
+          </tr>`).join('');
+      };
+
+      window.newMassSpotRound = function () {
+        mSpotTarget = massObjects[Math.floor(Math.random() * massObjects.length)];
+        $('mGame1Clue').textContent = `Clue: ${mSpotTarget.clue} — Slide near ${mSpotTarget.name}.`;
+        $('mGame1Fb').textContent = '';
+      };
+
+      window.checkMassSpotGame = function () {
+        if (!mSpotTarget) newMassSpotRound();
+        const nowM = expToMeters(massExp, massBase);
+        const diff = Math.abs(Math.log10(Math.max(nowM, 1e-40)) - Math.log10(Math.max(mSpotTarget.meters, 1e-40)));
+        if (diff <= 1.8) {
+          mScore += 1;
+          $('mPrimaryScore').textContent = `Score: ${mScore}`;
+          $('mGame1Fb').textContent = `Found it! ${mSpotTarget.name} is ${fmtLength(mSpotTarget.meters)}.`;
+          newMassSpotRound();
+        } else {
+          $('mGame1Fb').textContent = `Currently at ${fmtLength(nowM)}. Keep sliding toward ${mSpotTarget.name}!`;
+        }
+      };
+
+      window.newMassCompareRound = function () {
+        const pool = massObjects.filter(o => o.mass > 0);
+        const a = pool[Math.floor(Math.random() * pool.length)];
+        let b = pool[Math.floor(Math.random() * pool.length)];
+        if (a.id === b.id) b = pool[(pool.indexOf(a) + 2) % pool.length];
+        mComparePair = [a, b];
+        $('mGame2Q').textContent = `Which is heavier: ${a.name} or ${b.name}?`;
+        $('mGame2Opts').innerHTML = [a, b].map(x =>
+          `<button type="button" class="choice-btn" onclick="pickMassCompare('${x.id}')">${x.name} (${fmtLength(x.meters)})</button>`
+        ).join('');
+      };
+
+      window.pickMassCompare = function (id) {
+        const [a, b] = mComparePair;
+        const heavy = a.mass >= b.mass ? a : b;
+        if (id === heavy.id) {
+          mScore += 1;
+          $('mPrimaryScore').textContent = `Score: ${mScore}`;
+          $('mGame2Fb').textContent = `Correct! ${heavy.name} has mass ${fmtMass(heavy.mass)}.`;
+        } else {
+          $('mGame2Fb').textContent = `${heavy.name} is actually heavier (${fmtMass(heavy.mass)}).`;
+        }
+        newMassCompareRound();
+      };
+
+      const MASS_GAUNTLET_GOALS = [
+        { text: 'Target 1: Scale into the microscopic range (10^-7 m to 10^-4 m)', min: 1e-7, max: 1e-4, hint: 'Try Bacterium (2 µm) or Human Hair (80 µm).' },
+        { text: 'Target 2: Scale to everyday human/transport range (1 m to 50 m)', min: 1, max: 50, hint: 'Adult Human (1.75 m), Car (4.5 m), or Blue Whale (30 m).' },
+        { text: 'Target 3: Scale to planetary or stellar range (10^6 m to 10^11 m)', min: 1e6, max: 1e11, hint: 'Planet Earth or The Sun.' }
+      ];
+
+      function renderMassGauntlet() {
+        const g = MASS_GAUNTLET_GOALS[mSecIdx % MASS_GAUNTLET_GOALS.length];
+        $('mSecPrompt').textContent = g.text;
+        $('mSecStreak').textContent = `Streak: ${mSecStreak}`;
+      }
+
+      window.verifyMassGauntlet = function () {
+        const g = MASS_GAUNTLET_GOALS[mSecIdx % MASS_GAUNTLET_GOALS.length];
+        const m = expToMeters(massExp, massBase);
+        if (m >= g.min && m <= g.max) {
+          mSecStreak += 1;
+          mSecIdx += 1;
+          $('mSecFb').textContent = `Target hit (${fmtLength(m)})! Moving to next target.`;
+          renderMassGauntlet();
+        } else {
+          $('mSecFb').textContent = `Current size ${fmtLength(m)} is outside target range.`;
+        }
+      };
+
+      window.hintMassGauntlet = function () {
+        $('mSecFb').textContent = MASS_GAUNTLET_GOALS[mSecIdx % MASS_GAUNTLET_GOALS.length].hint;
+      };
+
+      function renderMassAll() {
+        renderMassRuler();
+        renderMassTrack();
+        renderMassLab();
+        renderMassTable();
+      }
+
+      $('massSlider').addEventListener('input', e => {
+        massExp = Number(e.target.value);
+        renderMassAll();
+      });
+
+      // ==================== SMOOTH ENERGY SCALE (-34 to +71 log10 J) ====================
+      function renderEnergyRuler() {
+        const sl = $('energyExpSlider');
+        const minE = Number(sl.min);
+        const maxE = Number(sl.max);
+        const step = 15;
+        const ticks = [];
+        for (let e = Math.ceil(minE / step) * step; e <= maxE; e += step) {
+          const pct = ((e - minE) / (maxE - minE)) * 100;
+          ticks.push(`<div class="ruler-tick" style="left:${pct.toFixed(2)}%" onclick="jumpEnergyExp(${e})">10^${e} J</div>`);
+        }
+        $('energyRulerTicks').innerHTML = ticks.join('');
+      }
+
+      function getClosestEnergyLandmark(exp) {
+        let best = ENERGY_LANDMARKS[0];
+        let bestD = Infinity;
+        for (const item of ENERGY_LANDMARKS) {
+          const d = Math.abs(Math.log10(item.joules) - exp);
+          if (d < bestD) { bestD = d; best = item; }
+        }
+        return best;
+      }
+
+      function renderEnergyEquivalents() {
+        renderEnergyRuler();
+        const sl = $('energyExpSlider');
+        const minE = Number(sl.min);
+        const maxE = Number(sl.max);
+        const j = Math.pow(10, energyExp);
+        const wh = j / 3600;
+        const kwh = wh / 1000;
+        const closest = getClosestEnergyLandmark(energyExp);
+
+        $('energyExpReadout').textContent = `10^${energyExp.toFixed(2)} J`;
+        $('energyScaleBadge').textContent = `${fmtSci(j, 3)} J (${fmtSci(kwh, 2)} kWh)`;
+
+        let band = 'Everyday & Household Energy Scale';
+        if (energyExp < -10) band = 'Quantum, Atomic & Thermal Scale';
+        else if (energyExp < 3) band = 'Micro-Mechanical & Spark Scale';
+        else if (energyExp > 40) band = 'Stellar, Supernova & Cosmological Scale';
+        else if (energyExp > 15) band = 'Grid, Planetary & Solar Scale';
+        $('energyBandText').textContent = `${band} • Closest: ${closest.name}`;
+
+        const span = 14;
+        const visible = ENERGY_LANDMARKS.filter(item => Math.abs(Math.log10(item.joules) - energyExp) <= span);
+        $('energyTrack').innerHTML = visible.map(item => {
+          const ie = Math.log10(item.joules);
+          const delta = ie - energyExp;
+          const leftPct = 50 + (delta / span) * 43;
+          const scale = Math.max(0.72, 1 - Math.abs(delta) / (span * 1.6));
+          const op = Math.max(0.28, 1 - Math.abs(delta) / (span * 1.2));
+          const isF = closest && closest.id === item.id;
+          return `
+            <div class="scale-card ${isF ? 'focused' : ''}"
+                 style="left:${leftPct.toFixed(2)}%;transform:translateX(-50%) scale(${scale.toFixed(3)});opacity:${op.toFixed(3)};"
+                 onclick="jumpEnergyExp(${ie.toFixed(2)})">
+              <div style="font-size:0.68rem;color:var(--accent);font-weight:700;">10^${ie.toFixed(1)} J</div>
+              <div style="font-size:0.78rem;font-weight:750;margin-top:3px;">${item.name}</div>
+              <div style="font-size:0.66rem;color:var(--muted);">${fmtSci(item.joules, 2)} J</div>
+              <div style="font-size:0.65rem;color:#fde68a;">${item.domain}</div>
+            </div>`;
+        }).join('');
+
+        $('energyScaleMetrics').innerHTML = `
+          <div class="stat-box"><div class="k">Energy (Joules)</div><div class="v">${fmtSci(j, 3)} J</div></div>
+          <div class="stat-box"><div class="k">Electrical Units</div><div class="v">${fmtSci(wh, 3)} Wh • ${fmtSci(kwh, 3)} kWh</div></div>
+          <div class="stat-box"><div class="k">Closest Benchmark</div><div class="v">${closest.name}</div></div>
+          <div class="stat-box"><div class="k">Scale Span</div><div class="v">10^${minE} J → 10^${maxE} J</div></div>`;
+
+        $('energyEquivalentsGrid').innerHTML = ENERGY_LANDMARKS.map(eq => {
+          const eqExp = Math.log10(eq.joules);
+          const ratio = j / eq.joules;
+          return `
+            <button type="button" class="eq-chip" onclick="jumpEnergyExp(${eqExp.toFixed(2)})">
+              <div style="font-weight:750;">${eq.name}</div>
+              <div style="color:var(--muted);font-size:0.72rem;">${fmtSci(eq.joules, 2)} J • ${eq.domain}</div>
+              <div style="color:#fde68a;font-size:0.72rem;margin-top:2px;">${ratio >= 1 ? fmtSci(ratio, 2) + '× slider' : fmtSci(1 / ratio, 2) + '× smaller'}</div>
+            </button>`;
+        }).join('');
+      }
+
+      window.jumpEnergyExp = function (expVal) {
+        const sl = $('energyExpSlider');
+        energyExp = Math.max(Number(sl.min), Math.min(Number(sl.max), Number(expVal)));
+        sl.value = energyExp;
+        renderEnergyEquivalents();
+      };
+
+      window.sendEnergyToPowerPanel = function () {
+        const j = Math.pow(10, energyExp);
+        const hours = Math.max(0.001, num($('enHours').value) || 1);
+        $('enPowerW').value = fmtSci(j / (hours * 3600), 4);
+        solveEnergyUnits();
+        toast('Sent equivalent power to Energy & Power Unit Scaler');
+      };
+
+      $('energyExpSlider').addEventListener('input', e => {
+        energyExp = Number(e.target.value);
+        renderEnergyEquivalents();
+      });
+
+      // ==================== CIRCUIT LAB (PRIMARY SAME AS BEFORE; SECONDARY & PRO GET CIRCUIT DIAGRAM MAKER EDITOR) ====================
+      window.togglePrimarySwitch = function () {
+        const sw = components.find(c => c.type === 'switch');
+        if (sw) {
+          sw.props.closed = !sw.props.closed;
+          simulateAndRenderCircuit();
+        }
+      };
+
+      function allowedComponentTypesForLevel() {
+        const maxTier = activeLevel === 'secondary' ? 2 : 3;
+        return Object.keys(COMP_DEFS).filter(k => COMP_DEFS[k].tier <= maxTier);
+      }
+
+      function renderCdmLibrary() {
+        if (activeLevel === 'primary') return;
+        const allowed = allowedComponentTypesForLevel();
+        $('cdmLibrary').innerHTML =
+          `<div style="font-size:0.72rem;font-weight:700;color:var(--muted);margin-bottom:2px;">Components (${allowed.length})</div>` +
+          allowed.map(type => {
+            const d = COMP_DEFS[type];
+            return `<button type="button" class="cdm-lib-item" onclick="addComponent('${type}')"><span>${d.sym}</span><span>${d.name}</span></button>`;
+          }).join('');
+      }
+
+      window.setCdmTool = function (t) {
+        cdmTool = t === 'wire' ? 'wire' : 'select';
+        pendingPin = null;
+        $('toolSelectBtn').classList.toggle('primary', cdmTool === 'select');
+        $('toolWireBtn').classList.toggle('primary', cdmTool === 'wire');
+        $('cdmWireHint').textContent = cdmTool === 'wire'
+          ? 'Route Wire mode: click a pin on component A, then a pin on component B.'
+          : 'Click two yellow pins to wire components, or drag a node to move it.';
+        renderComponentNodes();
+      };
+
+      window.addComponent = function (type, x = null, y = null, customProps = {}) {
+        const def = COMP_DEFS[type];
+        if (!def) return null;
+        const canvas = $('cdmCanvas');
+        const cw = Math.max(360, (canvas && canvas.clientWidth) || 720);
+        const ch = Math.max(320, (canvas && canvas.clientHeight) || 490);
+        const id = type + '-' + Math.random().toString(36).slice(2, 7);
+        const comp = {
+          id,
+          type,
+          name: def.name,
+          x: x !== null ? x : 65 + ((components.length * 130) % Math.max(150, cw - 150)),
+          y: y !== null ? y : 70 + (Math.floor(components.length / 4) * 115) % Math.max(140, ch - 120),
+          props: Object.assign({}, def.props, customProps)
+        };
+        components.push(comp);
+        selectedCompId = id;
+        simulateAndRenderCircuit();
+        return comp;
+      };
+
+      function connectPins(c1, p1, c2, p2) {
+        if (c1 === c2 && p1 === p2) return;
+        const exists = wires.some(w =>
+          (w.fromComp === c1 && w.fromPin === p1 && w.toComp === c2 && w.toPin === p2) ||
+          (w.fromComp === c2 && w.fromPin === p2 && w.toComp === c1 && w.toPin === p1)
+        );
+        if (!exists) {
+          wires.push({ id: 'w-' + Math.random().toString(36).slice(2, 7), fromComp: c1, fromPin: p1, toComp: c2, toPin: p2 });
+        }
+      }
+
+      window.clearCircuitBoard = function () {
+        components = [];
+        wires = [];
+        selectedCompId = null;
+        pendingPin = null;
+        simulateAndRenderCircuit();
+      };
+
+      window.loadPresetCircuit = function (preset) {
+        clearCircuitBoard();
+        if (preset === 'bulb-switch') {
+          const b = addComponent('cell9', 80, 150);
+          const sw = addComponent('switch', 270, 65);
+          const lb = addComponent('bulb', 470, 150);
+          connectPins(b.id, '+', sw.id, 'A');
+          connectPins(sw.id, 'B', lb.id, 'A');
+          connectPins(lb.id, 'B', b.id, '-');
+        } else if (preset === 'rheostat-dimmer') {
+          const b = addComponent('varBatt', 80, 150, { voltage: 12, rInt: 0.2 });
+          const rh = addComponent('rheostat', 275, 65, { resistance: 20, maxR: 100 });
+          const lb = addComponent('bulb', 475, 150, { resistance: 10 });
+          connectPins(b.id, '+', rh.id, 'A');
+          connectPins(rh.id, 'B', lb.id, 'A');
+          connectPins(lb.id, 'B', b.id, '-');
+        } else if (preset === 'multistage') {
+          const b = addComponent('varBatt', 75, 155, { voltage: 18, rInt: 0.2 });
+          const ms = addComponent('multiSwitch', 270, 65, { stage: 2, stages: 3, stageRes: [6, 18, 54] });
+          const mt = addComponent('motor', 485, 155, { resistance: 9 });
+          connectPins(b.id, '+', ms.id, 'C');
+          connectPins(ms.id, 'S2', mt.id, 'A');
+          connectPins(mt.id, 'B', b.id, '-');
+        } else if (preset === 'motor-meters') {
+          const b = addComponent('cell9', 75, 150);
+          const am = addComponent('ammeter', 245, 65);
+          const mt = addComponent('motor', 425, 150, { resistance: 6 });
+          const vm = addComponent('voltmeter', 425, 290);
+          connectPins(b.id, '+', am.id, '+');
+          connectPins(am.id, '-', mt.id, 'A');
+          connectPins(mt.id, 'B', b.id, '-');
+          connectPins(vm.id, '+', mt.id, 'A');
+          connectPins(vm.id, '-', mt.id, 'B');
+        }
+        toast('Loaded circuit preset');
+      };
+
+      function getComponentResistance(c) {
+        if (c.type === 'switch') return c.props.closed ? 0.01 : Infinity;
+        if (c.type === 'multiSwitch') {
+          const idx = Math.max(0, Math.min((c.props.stages || 3) - 1, (c.props.stage || 1) - 1));
+          const arr = c.props.stageRes || [5, 15, 45];
+          return Math.max(0.01, Number(arr[idx] ?? 10));
+        }
+        if (c.type === 'rheostat' || c.type === 'resistor' || c.type === 'resWire' || c.type === 'bulb' || c.type === 'motor') {
+          return Math.max(0.05, Number(c.props.resistance ?? 10));
+        }
+        if (c.type === 'zeroWire' || c.type === 'ammeter') return 0.01;
+        if (c.type === 'voltmeter') return 1e6;
+        if (c.type === 'varBatt') return Math.max(0.05, Number(c.props.rInt ?? 0.5));
+        if (c.type === 'cell15' || c.type === 'cell9') return 0.2;
+        if (c.type === 'capacitor') {
+          const cFarad = Math.max(1e-9, (Number(c.props.capacitanceUf ?? 100)) * 1e-6);
+          return 1 / (2 * Math.PI * 50 * cFarad);
+        }
+        if (c.type === 'inductor') {
+          const lHenry = Math.max(1e-6, (Number(c.props.inductanceMh ?? 50)) * 1e-3);
+          return 2 * Math.PI * 50 * lHenry;
+        }
+        return 0;
+      }
+
+      function getComponentVoltage(c) {
+        if (c.type === 'cell15') return 1.5;
+        if (c.type === 'cell9') return 9;
+        if (c.type === 'varBatt') return Number(c.props.voltage ?? 12);
+        if (c.type === 'acSource') return Number(c.props.voltage ?? 24) * (signalMode === 'AC' ? Math.SQRT1_2 : 1);
+        return 0;
+      }
+
+      function simulateCircuit() {
+        let totalE = 0;
+        let totalR = 0;
+        let openBreak = false;
+
+        for (const c of components) {
+          totalE += getComponentVoltage(c);
+          const r = getComponentResistance(c);
+          if (!Number.isFinite(r)) openBreak = true;
+          else totalR += r;
+        }
+
+        const hasLoop = wires.length >= 2 && components.length >= 2;
+        const current = (!openBreak && hasLoop && totalR > 0) ? totalE / totalR : 0;
+        const totalPower = Math.abs(totalE * current);
+
+        const byComp = {};
+        for (const c of components) {
+          const r = getComponentResistance(c);
+          const vDrop = Number.isFinite(r) ? current * r : 0;
+          const pDiss = current * vDrop;
+          byComp[c.id] = { current, vDrop, pDiss };
+        }
+
+        simResults = { byComp, loopCurrent: current, totalVoltage: totalE, totalResistance: totalR, totalPower, openBreak };
+      }
+
+      function getPinAbsPos(comp, pinId) {
+        const def = COMP_DEFS[comp.type];
+        const pin = def.pins.find(p => p.id === pinId) || def.pins[0];
+        return { x: comp.x + pin.x, y: comp.y + pin.y };
+      }
+
+      function simulateAndRenderCircuit() {
+        simulateCircuit();
+        renderPrimarySimpleCircuit();
+        if (activeLevel !== 'primary') {
+          renderWiresSvg();
+          renderComponentNodes();
+          renderInspector();
+        }
+      }
+
+      function renderPrimarySimpleCircuit() {
+        const sw = components.find(c => c.type === 'switch');
+        const closed = sw ? Boolean(sw.props.closed) : true;
+        const bulbP = components
+          .filter(c => c.type === 'bulb')
+          .reduce((acc, c) => acc + ((simResults.byComp[c.id] && simResults.byComp[c.id].pDiss) || 0), 0);
+
+        $('primaryCircuitEmoji').textContent = `🔋 ── ${closed ? '🔘(ON)' : '⚪(OFF)'} ── ${bulbP > 0.1 ? '💡✨' : '💡'}`;
+        $('primaryCircuitStatus').textContent = closed
+          ? (bulbP > 0.1 ? 'Switch Closed • Bulb Glowing' : 'Switch Closed • Wire Loop Active')
+          : 'Switch Open • Current Stopped';
+        $('primaryCircuitReadout').textContent = `Loop Current: ${fmtSci(simResults.loopCurrent, 2)} A • Bulb Power: ${fmtSci(bulbP, 2)} W`;
+        $('primaryCircuitSummary').innerHTML = `
+          <div><strong>Battery / Source:</strong> ${fmtSci(simResults.totalVoltage, 2)} V</div>
+          <div><strong>Current Flow:</strong> ${fmtSci(simResults.loopCurrent, 2)} A</div>
+          <div><strong>Total Power:</strong> ${fmtSci(simResults.totalPower, 2)} W</div>`;
+      }
+
+      function renderWiresSvg() {
+        const svg = $('cdmSvg');
+        const canvas = $('cdmCanvas');
+        if (!svg || !canvas) return;
+        const w = Math.max(360, canvas.clientWidth || 720);
+        const h = Math.max(320, canvas.clientHeight || 490);
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+        const activeFlow = Math.abs(simResults.loopCurrent) > 1e-5;
+        svg.innerHTML = wires.map(wr => {
+          const cA = components.find(c => c.id === wr.fromComp);
+          const cB = components.find(c => c.id === wr.toComp);
+          if (!cA || !cB) return '';
+          const pA = getPinAbsPos(cA, wr.fromPin);
+          const pB = getPinAbsPos(cB, wr.toPin);
+          const midX = (pA.x + pB.x) * 0.5;
+          const d = `M ${pA.x.toFixed(1)} ${pA.y.toFixed(1)} L ${midX.toFixed(1)} ${pA.y.toFixed(1)} L ${midX.toFixed(1)} ${pB.y.toFixed(1)} L ${pB.x.toFixed(1)} ${pB.y.toFixed(1)}`;
+          return `
+            <path d="${d}" fill="none" stroke="${activeFlow ? '#30d158' : '#60a5fa'}" stroke-width="2.8" />
+            ${activeFlow ? `<circle r="4" fill="#ffd60a"><animateMotion dur="2.4s" repeatCount="indefinite" path="${d}" /></circle>` : ''}`;
+        }).join('');
+      }
+
+      function renderComponentNodes() {
+        const layer = $('cdmNodesLayer');
+        if (!layer) return;
+        layer.innerHTML = components.map(c => {
+          const def = COMP_DEFS[c.type];
+          const res = simResults.byComp[c.id] || { current: 0, vDrop: 0, pDiss: 0 };
+          let sub = '';
+          if (c.type === 'cell15') sub = '1.50 V';
+          else if (c.type === 'cell9') sub = '9.00 V';
+          else if (c.type === 'varBatt') sub = `${num(c.props.voltage).toFixed(1)} V`;
+          else if (c.type === 'rheostat') sub = `${num(c.props.resistance).toFixed(1)} Ω`;
+          else if (c.type === 'switch') sub = c.props.closed ? 'Closed' : 'Open';
+          else if (c.type === 'multiSwitch') sub = `Stage ${c.props.stage || 1}`;
+          else if (c.type === 'resistor' || c.type === 'resWire') sub = `${num(c.props.resistance).toFixed(1)} Ω`;
+          else if (c.type === 'zeroWire') sub = '0 Ω';
+          else if (c.type === 'voltmeter') sub = `${fmtSci(res.vDrop, 2)} V`;
+          else if (c.type === 'ammeter') sub = `${fmtSci(res.current, 2)} A`;
+          else if (c.type === 'bulb') sub = `${fmtSci(res.pDiss, 2)} W`;
+          else if (c.type === 'motor') sub = `${fmtSci(res.pDiss, 2)} W`;
+          else if (c.type === 'capacitor') sub = `${num(c.props.capacitanceUf)} µF`;
+          else if (c.type === 'inductor') sub = `${num(c.props.inductanceMh)} mH`;
+          else if (c.type === 'acSource') sub = `${num(c.props.voltage)}V ${num(c.props.freq)}Hz`;
+
+          const pinsHtml = def.pins.map(p => {
+            const isPend = pendingPin && pendingPin.compId === c.id && pendingPin.pinId === p.id;
+            return `<button type="button" class="cdm-pin ${isPend ? 'pending' : ''}"
+                    title="Pin ${p.id}"
+                    style="left:${p.x - 6}px;top:${p.y - 6}px;"
+                    onpointerdown="event.stopPropagation()"
+                    onclick="clickCdmPin('${c.id}', '${p.id}')"></button>`;
+          }).join('');
+
+          return `
+            <div class="cdm-node ${c.id === selectedCompId ? 'selected' : ''}"
+                 style="left:${c.x}px;top:${c.y}px;"
+                 onpointerdown="startDragCdmNode(event, '${c.id}')">
+              <div class="cdm-node-hdr">
+                <span>${def.sym}</span>
+                <button type="button" class="cdm-del-btn" onclick="removeComponent(event, '${c.id}')">×</button>
+              </div>
+              <div class="cdm-node-title">${c.name}</div>
+              <div class="cdm-node-sub">${sub}</div>
+              ${pinsHtml}
+            </div>`;
+        }).join('');
+      }
+
+      window.startDragCdmNode = function (ev, compId) {
+        if (ev.target.closest('button')) return;
+        selectedCompId = compId;
+        const canvas = $('cdmCanvas');
+        const rect = canvas.getBoundingClientRect();
+        const comp = components.find(c => c.id === compId);
+        if (!comp) return;
+        dragState = {
+          compId,
+          offsetX: ev.clientX - rect.left - comp.x,
+          offsetY: ev.clientY - rect.top - comp.y
+        };
+        renderComponentNodes();
+        renderInspector();
+      };
+
+      window.addEventListener('pointermove', ev => {
+        if (!dragState) return;
+        const canvas = $('cdmCanvas');
+        const rect = canvas.getBoundingClientRect();
+        const comp = components.find(c => c.id === dragState.compId);
+        if (!comp) return;
+        const rawX = Math.max(0, Math.min(rect.width - 116, ev.clientX - rect.left - dragState.offsetX));
+        const rawY = Math.max(0, Math.min(rect.height - 80, ev.clientY - rect.top - dragState.offsetY));
+        comp.x = Math.round(rawX / 10) * 10;
+        comp.y = Math.round(rawY / 10) * 10;
+        renderComponentNodes();
+        renderWiresSvg();
+      });
+
+      window.addEventListener('pointerup', () => { dragState = null; });
+
+      window.clickCdmPin = function (compId, pinId) {
+        if (!pendingPin) {
+          pendingPin = { compId, pinId };
+          toast(`Pin ${pinId} selected — click another pin to wire`);
+          renderComponentNodes();
+          return;
+        }
+        if (pendingPin.compId === compId && pendingPin.pinId === pinId) {
+          pendingPin = null;
+          renderComponentNodes();
+          return;
+        }
+        connectPins(pendingPin.compId, pendingPin.pinId, compId, pinId);
+        pendingPin = null;
+        toast('Wire connected');
+        simulateAndRenderCircuit();
+      };
+
+      window.removeComponent = function (ev, compId) {
+        ev.stopPropagation();
+        components = components.filter(c => c.id !== compId);
+        wires = wires.filter(w => w.fromComp !== compId && w.toComp !== compId);
+        if (selectedCompId === compId) selectedCompId = null;
+        if (pendingPin && pendingPin.compId === compId) pendingPin = null;
+        simulateAndRenderCircuit();
+      };
+
+      window.deleteSelectedCdm = function () {
+        if (!selectedCompId) return;
+        components = components.filter(c => c.id !== selectedCompId);
+        wires = wires.filter(w => w.fromComp !== selectedCompId && w.toComp !== selectedCompId);
+        selectedCompId = null;
+        simulateAndRenderCircuit();
+      };
+
+      window.removeWire = function (wireId) {
+        wires = wires.filter(w => w.id !== wireId);
+        simulateAndRenderCircuit();
+      };
+
+      window.exportCircuitSvg = function () {
+        const svgEl = $('cdmSvg');
+        if (!svgEl) return;
+        const blob = new Blob([svgEl.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'circuit-diagram.svg';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        toast('Exported circuit-diagram.svg');
+      };
+
+      function renderInspector() {
+        const s = simResults;
+        $('circuitSimSummary').innerHTML = `
+          <div><strong>Current I:</strong> ${fmtSci(s.loopCurrent, 3)} A</div>
+          <div><strong>EMF:</strong> ${fmtSci(s.totalVoltage, 3)} V • <strong>R:</strong> ${s.openBreak ? 'Open' : fmtSci(s.totalResistance, 2) + ' Ω'}</div>
+          <div><strong>Power P:</strong> ${fmtSci(s.totalPower, 3)} W</div>`;
+
+        const comp = components.find(c => c.id === selectedCompId);
+        const ctrl = $('selectedCompControls');
+        if (!comp) {
+          ctrl.innerHTML = '<div class="card-sub">Select a component on the canvas to edit its parameters.</div>';
+        } else {
+          let html = `<div style="font-weight:700;font-size:0.84rem;">${comp.name}</div>`;
+          if (comp.type === 'varBatt') {
+            html += `<div><label>Voltage: ${num(comp.props.voltage).toFixed(1)} V</label>
+              <input type="range" min="0" max="48" step="0.5" value="${comp.props.voltage}" oninput="updateCompProp('${comp.id}','voltage',Number(this.value))"></div>`;
+          } else if (comp.type === 'rheostat') {
+            const maxR = Math.max(1, num(comp.props.maxR || 100));
+            html += `<div><label>Resistance: ${num(comp.props.resistance).toFixed(1)} Ω</label>
+              <input type="range" min="0" max="${maxR}" step="0.5" value="${comp.props.resistance}" oninput="updateCompProp('${comp.id}','resistance',Number(this.value))"></div>`;
+          } else if (comp.type === 'switch') {
+            html += `<button type="button" class="btn primary" onclick="updateCompProp('${comp.id}','closed',${!comp.props.closed})">Toggle (${comp.props.closed ? 'Closed' : 'Open'})</button>`;
+          } else if (comp.type === 'multiSwitch') {
+            html += `<div><label>Stage</label><select onchange="updateCompProp('${comp.id}','stage',Number(this.value))">
+              ${[1, 2, 3].map(n => `<option value="${n}"${n === Number(comp.props.stage || 1) ? ' selected' : ''}>Stage ${n}</option>`).join('')}
+            </select></div>`;
+          } else if (comp.type === 'resistor' || comp.type === 'resWire' || comp.type === 'bulb' || comp.type === 'motor') {
+            html += `<div><label>Resistance (Ω)</label><input type="number" step="0.1" min="0.05" value="${comp.props.resistance}" oninput="updateCompProp('${comp.id}','resistance',Math.max(0.05,num(this.value)))"></div>`;
+          } else if (comp.type === 'capacitor') {
+            html += `<div><label>Capacitance (µF)</label><input type="number" step="1" min="1" value="${comp.props.capacitanceUf}" oninput="updateCompProp('${comp.id}','capacitanceUf',Math.max(1,num(this.value)))"></div>`;
+          } else if (comp.type === 'inductor') {
+            html += `<div><label>Inductance (mH)</label><input type="number" step="1" min="1" value="${comp.props.inductanceMh}" oninput="updateCompProp('${comp.id}','inductanceMh',Math.max(1,num(this.value)))"></div>`;
+          } else if (comp.type === 'acSource') {
+            html += `<div><label>Voltage (V)</label><input type="number" step="1" min="0" value="${comp.props.voltage}" oninput="updateCompProp('${comp.id}','voltage',Math.max(0,num(this.value)))"></div>`;
+          }
+          ctrl.innerHTML = html;
+        }
+
+        $('wireList').innerHTML = wires.length
+          ? wires.map(w => {
+              const a = components.find(c => c.id === w.fromComp);
+              const b = components.find(c => c.id === w.toComp);
+              return `<div class="wire-chip_row cdm-wire-row"><span>${a ? a.name : w.fromComp}[${w.fromPin}] ↔ ${b ? b.name : w.toComp}[${w.toPin}]</span><button type="button" class="cdm-del-btn" onclick="removeWire('${w.id}')">×</button></div>`;
+            }).join('')
+          : '<div class="card-sub">No wires connected.</div>';
+      }
+
+      window.updateCompProp = function (compId, propKey, value) {
+        const comp = components.find(c => c.id === compId);
+        if (!comp) return;
+        comp.props[propKey] = value;
+        simulateAndRenderCircuit();
+      };
+
+      // ==================== OHM, ENERGY UNITS & GAMES ====================
+      window.setSignalMode = function (mode) {
+        signalMode = mode === 'AC' ? 'AC' : 'DC';
+        $('modeDcBtn').classList.toggle('primary', signalMode === 'DC');
+        $('modeAcBtn').classList.toggle('primary', signalMode === 'AC');
+        simulateAndRenderCircuit();
+        solveOhmPanel();
+      };
+
+      window.solveOhmPanel = function () {
+        const v = num($('ohmInV').value);
+        const i = num($('ohmInI').value);
+        const r = num($('ohmInR').value);
+        const freq = Math.max(0.001, num($('acFreqInput').value));
+        const p = v * i;
+        const vPeak = signalMode === 'AC' ? v * Math.SQRT2 : v;
+        const iPeak = signalMode === 'AC' ? i * Math.SQRT2 : i;
+
+        $('ohmPanelOut').innerHTML = `
+          <div><strong>Mode:</strong> ${signalMode}${signalMode === 'AC' ? ` (${freq} Hz • V_peak ${fmtSci(vPeak, 3)} V • I_peak ${fmtSci(iPeak, 3)} A)` : ''}</div>
+          <div><strong>Power P = V × I:</strong> ${fmtSci(p, 4)} W (${fmtSci(p / 1000, 4)} kW) • <strong>V/R:</strong> ${r !== 0 ? fmtSci(v / r, 3) : '—'} A</div>`;
+
+        $('vrpWheelBox').innerHTML = `
+          <div class="vrp-cell"><strong>V</strong> = I·R (${fmtSci(i * r, 3)} V) = P/I (${i !== 0 ? fmtSci(p / i, 3) : '—'} V)</div>
+          <div class="vrp-cell"><strong>I</strong> = V/R (${r !== 0 ? fmtSci(v / r, 3) : '—'} A) = P/V (${v !== 0 ? fmtSci(p / v, 3) : '—'} A)</div>
+          <div class="vrp-cell"><strong>R</strong> = V/I (${i !== 0 ? fmtSci(v / i, 3) : '—'} Ω) = V²/P (${p !== 0 ? fmtSci((v * v) / p, 3) : '—'} Ω)</div>
+          <div class="vrp-cell"><strong>P</strong> = V·I (${fmtSci(v * i, 3)} W) = I²·R (${fmtSci(i * i * r, 3)} W)</div>`;
+      };
+
+      window.checkBrightBulbGame = function () {
+        const bulbP = components
+          .filter(c => c.type === 'bulb')
+          .reduce((acc, c) => acc + ((simResults.byComp[c.id] && simResults.byComp[c.id].pDiss) || 0), 0);
+        if (bulbP > 0.25) {
+          eStars += 1;
+          $('ePrimaryScore').textContent = `Stars: ${eStars}`;
+          $('eGame1Fb').textContent = `Glowing! Bulb power is ${fmtSci(bulbP, 2)} W.`;
+        } else {
+          $('eGame1Fb').textContent = 'Bulb is dim or off — make sure a battery, switch (closed), and bulb are wired in a loop.';
+        }
+      };
+
+      function setupEnergyGame2() {
+        const qs = [
+          { q: 'Which unit measures energy used over time on an electric bill?', opts: ['kWh (kilowatt-hour)', 'Ω (Ohm)'], ans: 0 },
+          { q: 'Which device measures electric current in Amperes?', opts: ['Ammeter', 'Voltmeter'], ans: 0 }
+        ];
+        const pick = qs[Math.floor(Math.random() * qs.length)];
+        eGame2Ans = pick.ans;
+        $('eGame2Q').textContent = pick.q;
+        $('eGame2Opts').innerHTML = pick.opts.map((o, i) => `<button type="button" class="choice-btn" onclick="pickEnergyGame2(${i})">${o}</button>`).join('');
+      }
+
+      window.pickEnergyGame2 = function (i) {
+        if (i === eGame2Ans) {
+          eStars += 1;
+          $('ePrimaryScore').textContent = `Stars: ${eStars}`;
+          $('eGame2Fb').textContent = 'Nice job! (+1 Star)';
+        } else {
+          $('eGame2Fb').textContent = 'Try another round!';
+        }
+        setupEnergyGame2();
+      };
+
+      window.newEnergySecChallenge = function () {
+        const targets = [[1, 3], [0.4, 1.5], [2, 6]];
+        eSecTargetRange = targets[Math.floor(Math.random() * targets.length)];
+        $('eSecGoal').textContent = `Target: Adjust components/wires so loop current I is between ${eSecTargetRange[0]} A and ${eSecTargetRange[1]} A.`;
+        $('eSecFb').textContent = '';
+      };
+
+      window.verifyEnergySecChallenge = function () {
+        const cur = simResults.loopCurrent;
+        if (!simResults.openBreak && cur >= eSecTargetRange[0] && cur <= eSecTargetRange[1]) {
+          eSecStreak += 1;
+          $('eSecStreak').textContent = `Streak: ${eSecStreak}`;
+          $('eSecFb').textContent = `Target achieved! Current I = ${fmtSci(cur, 3)} A.`;
+        } else {
+          $('eSecFb').textContent = `Current I is ${fmtSci(cur, 3)} A (target ${eSecTargetRange[0]}–${eSecTargetRange[1]} A).`;
+        }
+      };
+
+      window.solveEnergyUnits = function () {
+        const w = num($('enPowerW').value);
+        const h = num($('enHours').value);
+        const wh = w * h;
+        const kwh = wh / 1000;
+        const j = wh * 3600;
+        $('enUnitsOut').innerHTML = `<div><strong>Energy:</strong> ${fmtSci(j, 4)} J • ${fmtSci(kwh, 4)} kWh • ${fmtSci(wh, 4)} Wh</div>`;
+      };
+
+      window.solveProElectrical = function () {
+        const vll = num($('proVll').value);
+        const il = num($('proIline').value);
+        const pf = Math.max(0, Math.min(1, num($('proPf').value)));
+        const f = Math.max(0.001, num($('proFreq').value));
+        const lH = Math.max(0, num($('proIndL').value)) * 1e-3;
+        const cF = Math.max(1e-12, num($('proCapC').value)) * 1e-6;
+
+        const p3 = Math.sqrt(3) * vll * il * pf;
+        const s3 = Math.sqrt(3) * vll * il;
+        const xl = 2 * Math.PI * f * lH;
+        const xc = 1 / (2 * Math.PI * f * cF);
+        $('proElectricalOut').innerHTML = `<div><strong>3-Phase P:</strong> ${fmtSci(p3, 4)} W • <strong>S:</strong> ${fmtSci(s3, 4)} VA • <strong>X_L:</strong> ${fmtSci(xl, 3)} Ω • <strong>X_C:</strong> ${fmtSci(xc, 3)} Ω</div>`;
+      };
+
+      window.copyShareUrl = function () {
+        const url = `${location.origin}${location.pathname}#${activeApp === 'energy' ? 'energy-scaler' : 'mass-scaler'}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast(url));
+        } else {
+          toast(url);
+        }
+      };
+
+      window.downloadStandaloneCopy = function () {
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = activeApp === 'energy' ? 'energy-scaler.html' : 'mass-object-scaler.html';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        toast('Downloaded HTML file');
+      };
+
+      // Boot
+      populateLandmarks();
+      newMassSpotRound();
+      newMassCompareRound();
+      renderMassGauntlet();
+      setupEnergyGame2();
+      newEnergySecChallenge();
+      renderCdmLibrary();
+      loadPresetCircuit('bulb-switch');
+      renderMassAll();
+      renderEnergyEquivalents();
+      solveOhmPanel();
+      solveEnergyUnits();
+      solveProElectrical();
+
+      if (location.hash === '#energy-scaler') switchApp('energy', false);
+      else switchApp('mass', false);
+
+      window.addEventListener('hashchange', () => {
+        if (location.hash === '#energy-scaler') switchApp('energy', false);
+        else if (location.hash === '#mass-scaler') switchApp('mass', false);
+      });
+
+      window.addEventListener('resize', () => {
+        renderMassLab();
+        if (activeLevel !== 'primary') renderWiresSvg();
+      });
+    })();
+  </script>
+</body>
+</html>
